@@ -1,0 +1,185 @@
+/**
+ * Live verification for the DeepSeek Harness install.
+ *
+ * Stage A needs nothing but Node: it imports the bundle's provider (dsh/index.js) and checks what it would
+ * hand the host — one `<package>-<skill>` candidate per skill directory, every body complete and free of a
+ * Hermes-only name. Stage B needs the `dsh` CLI on PATH (override with DSH_BIN): it links this checkout into a
+ * throwaway profile in a THROWAWAY DSH_HOME (never ~/.dsh), boots the real web app, and reads the Session skill
+ * catalog over the same authenticated RPC the desktop app uses. The catalog is the claim that matters: a bundle
+ * that installs without reaching the model has not installed anything.
+ *
+ * Usage: node scripts/verify-dsh-install.mjs [--keep]
+ */
+import { spawn, spawnSync } from 'node:child_process'
+import { mkdtempSync, readdirSync, readFileSync, existsSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const PACKAGE = JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8'))
+/** dsh skill names are kebab-case, so the package name plus a hyphen stands in for the `:` namespace. */
+const PREFIX = PACKAGE.name + '-'
+const DSH = process.env.DSH_BIN ?? 'dsh'
+const KEEP = process.argv.includes('--keep')
+const READINESS_TIMEOUT_MS = 120_000
+/** Hermes-only names: the dsh mirror may not contain them, nor the colon namespace. */
+const ABSENT = ['skill_view', 'delegate_task', 'execute_code', 'read_file', 'write_file', 'search_files', PACKAGE.name + ':']
+
+const SKILLS = readdirSync(join(REPO, 'skills'), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && existsSync(join(REPO, 'skills', entry.name, 'SKILL.md')))
+  .map((entry) => entry.name)
+  .sort()
+const EXPECTED = SKILLS.map((skill) => PREFIX + skill)
+
+const problems = []
+const fail = (message) => {
+  problems.push(message)
+  console.error('FAIL: ' + message)
+}
+
+/** Import the plugin entry the way the cordis loader does. */
+async function loadProvider() {
+  const module = await import(join(REPO, 'dsh', 'index.js'))
+  if (typeof module.name !== 'string' || module.name === '') fail('dsh/index.js exports no plugin name')
+  if (!Array.isArray(module.inject) || !module.inject.includes('skills')) fail('dsh/index.js does not inject `skills`')
+  let registered
+  module.apply({ skills: { registerProvider: (factory) => { registered = factory() } } })
+  if (registered === undefined) {
+    fail('dsh/index.js apply() did not register a provider on ctx.skills')
+    return { list: () => [], get: () => undefined }
+  }
+  return registered
+}
+
+/** Stage A: the provider itself, with no dsh process involved. */
+async function checkProvider() {
+  const provider = await loadProvider()
+  const listed = await provider.list({})
+  const names = listed.map((candidate) => candidate.name).sort()
+  if (JSON.stringify(names) !== JSON.stringify(EXPECTED)) {
+    fail('provider listed ' + names.length + ' candidates: ' + names.join(' ') + ' (expected ' + EXPECTED.join(' ') + ')')
+    return
+  }
+  let crossReference = false
+  for (const candidate of listed) {
+    const definition = await provider.get(candidate, {})
+    if (definition === undefined) {
+      fail(candidate.name + ': get() returned undefined')
+      continue
+    }
+    if (definition.name !== candidate.name) fail(candidate.name + ': get() renamed itself to ' + definition.name)
+    if (definition.content.startsWith('---')) fail(candidate.name + ': body still carries its frontmatter')
+    if (definition.content.trim() === '') fail(candidate.name + ': body is empty')
+    if (definition.description === '') fail(candidate.name + ': no description for the model catalog')
+    for (const token of ABSENT) {
+      if (definition.content.includes(token)) fail(candidate.name + ': body keeps the Hermes-only name ' + token)
+    }
+    for (const sibling of EXPECTED) {
+      if (sibling !== candidate.name && definition.content.includes(sibling)) crossReference = true
+    }
+  }
+  if (!crossReference) fail('no body addresses a sibling skill by its dsh name — the namespace rewrite did not happen')
+  console.log('stage A: ' + listed.length + ' candidates, every body complete and dsh-shaped')
+}
+
+/** One authenticated client-request RPC against the booted app. */
+async function rpc(base, cookie, path, method, payload) {
+  const response = await fetch(base + path, {
+    method: 'POST',
+    headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ type: 'client-request', rpcId: 'verify', method, payload }),
+  })
+  return JSON.parse(await response.text())
+}
+
+/** Stage B: install the checkout into a throwaway profile and read the live catalog. */
+async function checkCatalog(home) {
+  const env = { ...process.env, DSH_HOME: home }
+  const added = spawnSync(DSH, ['plugin', '--profile', 'web', 'add', REPO], { env, encoding: 'utf8', timeout: 300_000 })
+  if (added.status !== 0) {
+    fail('dsh plugin add exited ' + added.status + ': ' + (added.stderr || added.stdout).slice(-500))
+    return
+  }
+  const manifest = JSON.parse(readFileSync(join(home, 'profiles', 'web', 'package.json'), 'utf8'))
+  const bundles = manifest.dsh?.profile?.bundles ?? []
+  if (!bundles.includes(PACKAGE.name)) fail('profile bundles do not list ' + PACKAGE.name + ': ' + JSON.stringify(bundles))
+  console.log('stage B: profile bundles ' + JSON.stringify(bundles))
+
+  const child = spawn(DSH, ['web', '--no-open', '--port', '0'], { env, stdio: ['ignore', 'pipe', 'pipe'] })
+  let stderr = ''
+  child.stderr.on('data', (chunk) => { stderr += String(chunk) })
+  const readiness = await new Promise((resolveUrl) => {
+    let buffer = ''
+    const timer = setTimeout(() => resolveUrl(undefined), READINESS_TIMEOUT_MS)
+    child.stdout.on('data', (chunk) => {
+      buffer += String(chunk)
+      const match = /http:\/\/127\.0\.0\.1:\d+\/?\?token=[A-Za-z0-9._-]+/u.exec(buffer)
+      if (match !== null) {
+        clearTimeout(timer)
+        resolveUrl(match[0])
+      }
+    })
+  })
+  try {
+    if (readiness === undefined) {
+      fail('dsh web printed no readiness line: ' + stderr.slice(-1500))
+      return
+    }
+    const base = readiness.replace(/\/\?token=.*$/u, '')
+    const auth = await fetch(readiness, { redirect: 'manual' })
+    const cookie = (auth.headers.getSetCookie?.() ?? [])[0]?.split(';')[0]
+    if (cookie === undefined) {
+      fail('the readiness token was not exchanged for an auth cookie')
+      return
+    }
+    const created = await rpc(base, cookie, '/api/session/create', 'session/create', { args: { request: {} } })
+    const sessionId = created.result?.value?.sessionId
+    if (typeof sessionId !== 'string') {
+      fail('session/create returned no sessionId: ' + JSON.stringify(created).slice(0, 300))
+      return
+    }
+    const listed = await rpc(base, cookie, '/api/skills/list', 'skills/list', { args: { request: { sessionId } } })
+    const skills = listed.result?.value?.skills
+    if (!Array.isArray(skills)) {
+      fail('skills/list returned no catalog: ' + JSON.stringify(listed).slice(0, 400))
+      return
+    }
+    const own = skills.filter((skill) => typeof skill.name === 'string' && skill.name.startsWith(PREFIX))
+    const names = own.map((skill) => skill.name).sort()
+    if (JSON.stringify(names) !== JSON.stringify(EXPECTED)) {
+      fail('live catalog carries ' + names.length + ' of this package: ' + names.join(' ') + ' (expected ' + EXPECTED.length + ')')
+    }
+    for (const skill of own) {
+      if (skill.modelInvocable !== true) fail(skill.name + ': not model-invocable')
+    }
+    console.log('stage B: live catalog ' + skills.length + ' skills, ' + names.length + ' of this package: ' + names.join(' '))
+    if (stderr.includes(PACKAGE.name) && /error|failed/iu.test(stderr)) fail('dsh reported a plugin error: ' + stderr.slice(-800))
+  } finally {
+    child.kill('SIGTERM')
+    await new Promise((done) => setTimeout(done, 500))
+    child.kill('SIGKILL')
+  }
+}
+
+const home = mkdtempSync(join(tmpdir(), 'tuyt-dsh-verify-'))
+try {
+  await checkProvider()
+  const probe = spawnSync(DSH, ['--version'], { encoding: 'utf8' })
+  if (probe.status === 0) {
+    console.log('dsh: ' + probe.stdout.trim())
+    await checkCatalog(home)
+  } else {
+    console.log('stage B skipped: `' + DSH + ' --version` is not on PATH (set DSH_BIN)')
+  }
+} finally {
+  if (KEEP) console.log('kept DSH_HOME ' + home)
+  else rmSync(home, { recursive: true, force: true })
+}
+
+if (problems.length > 0) {
+  console.error(problems.length + ' problem(s)')
+  process.exitCode = 1
+} else {
+  console.log('OK')
+}

@@ -5,9 +5,9 @@ than a good conversation. Five skills, one per stage: ask, stress, draw, write, 
 itself misfires — fix the sequence. A sixth, `diagnose`, is a second entry point for the other kind of
 reading: a text in hand, and no way to tell whether it went in.
 
-One `skills/` tree at the repo root is the only copy of the content. Four manifests point at it, so the
-same six skills install into Hermes Agent, Muse, Claude Code and Codex — and into Grok Build, xAI's CLI —
-with every host namespacing them as `tidy-up-your-thoughts:<skill>`.
+One `skills/` tree at the repo root is the only copy of the content. Five manifests point at it, so the same
+six skills install into Hermes Agent, Muse, Claude Code, Codex and Grok Build — and into DeepSeek Harness
+(dsh), which names them `tidy-up-your-thoughts-<skill>` because its registry accepts a kebab-case name only.
 
 ## Install
 
@@ -115,6 +115,64 @@ marketplace index it browses is `.grok-plugin/marketplace.json`. It is also Clau
 `.claude-plugin/` manifests apply without modification. Plugins load disabled until they are trusted, and
 `--trust` grants that at install time; without it the install stops after showing what the plugin would add.
 
+### 6. DeepSeek Harness (dsh)
+
+```bash
+dsh plugin --profile web add github:Uniterra-Solutions/tidy-up-your-thoughts
+```
+
+From a local checkout instead of GitHub — the same command, a path instead of a spec:
+
+```bash
+dsh plugin --profile web add <path>/tidy-up-your-thoughts
+```
+
+`dsh plugin` forwards to pnpm in the profile directory, so the checkout is installed as a profile dependency
+under any spec pnpm resolves (a path, `git+file://…`, `github:owner/repo#ref`, or an npm name once published),
+and the bundle is appended to `dsh.profile.bundles` because `package.json` declares it — `dsh.bundle.patch`
+points at `dsh/cordis.patch.yml`, whose one row names the package:
+
+```yaml
+- insert:
+    - id: tidy-up-your-thoughts-skills
+      name: "tidy-up-your-thoughts"
+```
+
+That row loads `dsh/index.js`, which registers a skill provider on `ctx.skills` — one candidate per directory
+under `dsh-skills/`, at `BUNDLED_SKILL_RANK` (600). Lower ranks win a duplicate name, so a skill the user
+drops into `<DSH_HOME>/skills` (rank 400) overrides this package without uninstalling anything. Restart the app
+after installing or updating: the bundle's rows are composed at boot.
+
+Two things differ from every other host, and both are generated rather than hand-written:
+
+- **The name is `tidy-up-your-thoughts-<skill>`, not `tidy-up-your-thoughts:<skill>`.** dsh validates a skill
+  name against kebab-case (`^[a-z0-9]+(?:-[a-z0-9]+)*$`) and `ctx.skills.get()` refuses anything else, so a
+  colon would never resolve.
+- **The tool names are dsh's own.** The rewrite table maps the Hermes-only names (`skill_view`,
+  `delegate_task`, `read_file`, `search_files`) onto dsh's (`skill`, `subagent`, `read`, `grep`), and `--check`
+  fails when one survives into the mirror. Today no body names a Hermes tool — the table exists so the first one
+  added is mapped rather than shipped as a call the model cannot make.
+
+`dsh-skills/` is that copy: a mirror of `skills/` with the rewrite table at the top of the sync script applied,
+regenerated on every run and checked by `--check`, which also fails when a required rewrite stops matching, or
+when a Hermes-only name survives.
+
+Proof that the skills reach the model rather than merely installing:
+
+```bash
+node scripts/verify-dsh-install.mjs
+# stage A: 6 candidates, every body complete and dsh-shaped
+# stage B: profile bundles ["@deepseek-ai/dsh-base","@deepseek-ai/dsh-web-app","tidy-up-your-thoughts"]
+# stage B: live catalog 25 skills, 6 of this package: tidy-up-your-thoughts-brainstorming … -visualize
+# OK
+```
+
+Stage A imports the provider and checks every body; it needs nothing but Node. Stage B links the checkout into
+a throwaway profile under a throwaway `DSH_HOME` (never `~/.dsh`), boots the real web app, exchanges the
+readiness token for the auth cookie, and reads the Session skill catalog over the authenticated `skills/list`
+RPC — the same catalog the model's `skill` tool is built from. With no `dsh` on PATH it runs stage A, says stage
+B was skipped, and exits 0; set `DSH_BIN` to point it at a specific binary.
+
 ### What each host reads
 
 | Host | Manifest | Marketplace index | Namespacing |
@@ -124,13 +182,15 @@ marketplace index it browses is `.grok-plugin/marketplace.json`. It is also Clau
 | Claude Code | `plugins/tidy-up-your-thoughts/.claude-plugin/plugin.json` | `.claude-plugin/marketplace.json` | `tidy-up-your-thoughts:<skill>` |
 | Codex | `plugins/tidy-up-your-thoughts/plugin.json` (Agent Plugins 1.0) | `.claude-plugin/marketplace.json` | `tidy-up-your-thoughts:<skill>` |
 | Grok Build | `plugins/tidy-up-your-thoughts/plugin.json`, or the `.claude-plugin/` equivalents | `.grok-plugin/marketplace.json` | `tidy-up-your-thoughts:<skill>` |
+| DeepSeek Harness | `package.json` (`dsh.bundle` → `dsh/cordis.patch.yml`) + `dsh/index.js` | — (pnpm profile bundles) | `tidy-up-your-thoughts-<skill>` |
 
 Editing a `SKILL.md` means editing it once, under `skills/`, and running the sync script — the mirror under
-`plugins/tidy-up-your-thoughts/skills/` is generated, and `--check` fails when it drifts:
+`plugins/tidy-up-your-thoughts/skills/` and the dsh copy under `dsh-skills/` are both generated, and `--check`
+fails when either drifts:
 
 ```bash
-python3 scripts/build-agent-plugin.py           # mirror skills/ into the package and stamp versions
-python3 scripts/build-agent-plugin.py --check   # exit 1 when the mirror or a manifest version is stale
+python3 scripts/build-agent-plugin.py           # mirror skills/ into the package and dsh-skills/, stamp versions
+python3 scripts/build-agent-plugin.py --check   # exit 1 when a mirror or a manifest version is stale
 ```
 
 ## Design
@@ -249,6 +309,7 @@ cannot be answered from memory is the only thing that moves a status.
 ```
 plugin.yaml                    Hermes manifest: name, version, description, licence
 __init__.py                    register(ctx) — one register_skill() per skills/<dir>/SKILL.md
+package.json                   dsh bundle manifest: dsh.bundle -> ./dsh/cordis.patch.yml, version stamped
 skills/brainstorming/
 ├── SKILL.md                   the workflow and the three laws
 └── references/
@@ -290,8 +351,13 @@ plugins/tidy-up-your-thoughts/ the portable package the other hosts install
   .muse-plugin/plugin.json     Muse manifest, skills listed by id and path
   skills/                      generated mirror of skills/ — never edit by hand
   README.md                    package description shown by marketplaces
+dsh/
+  cordis.patch.yml             the one loader row the bundle inserts (id: tidy-up-your-thoughts-skills)
+  index.js                     the skill provider: registers tidy-up-your-thoughts-<name> at rank 600
+dsh-skills/                    generated copy of skills/ for dsh — kebab-case addresses, dsh tool names
 scripts/
-  build-agent-plugin.py        mirror skills/ into the package, stamp versions, --check mode
+  build-agent-plugin.py        mirror skills/ into the package and dsh-skills/, stamp versions, --check mode
+  verify-dsh-install.mjs       stage A provider check, stage B live dsh catalog over the skills/list RPC
 ```
 
 Each of those checks is a reading the skill's Verification list demands: a diagram with no source, an answer
@@ -330,16 +396,18 @@ the only form of it that can fail for the right reason.
 Every host has a cheaper check than running a skill and hoping:
 
 ```bash
-python3 scripts/build-agent-plugin.py --check   # the package still mirrors skills/
+python3 scripts/build-agent-plugin.py --check   # the package still mirrors skills/, and so does dsh-skills/
 hermes plugins validate .                       # Hermes: manifest, register() in isolation, security scan
 claude plugin validate plugins/tidy-up-your-thoughts
 claude plugin details tidy-up-your-thoughts     # component inventory: expect all six, plus token cost
 codex debug prompt-input | grep -c 'tidy-up-your-thoughts:'
+node scripts/verify-dsh-install.mjs             # dsh: the six skills in a live session's catalog
 ```
 
-`claude plugin details` and `codex debug prompt-input` are the two that prove the skills reached the model
-rather than merely installing: the first lists what the host loaded, the second shows the entries injected into
-the prompt. Registration is per-process on every host, so a session that was already running keeps the snapshot
+`claude plugin details`, `codex debug prompt-input` and the dsh verifier are the three that prove the skills
+reached the model rather than merely installing: the first lists what the host loaded, the second shows the
+entries injected into the prompt, and the third reads the catalog a live dsh session serves over its own RPC.
+Registration is per-process on every host, so a session that was already running keeps the snapshot
 it started with — restart it, or reload the plugin, before believing a change landed.
 
 ## Licence
