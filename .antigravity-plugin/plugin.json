@@ -1,0 +1,27 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "tidy-up-your-thoughts",
+  "displayName": "Tidy Up Your Thoughts",
+  "version": "0.10.0",
+  "description": "Take a vague idea to a cited report and diagrams through Socratic questioning, lens-based refinement, visualisation and disciplined writing.",
+  "suggestedPrompts": [
+    "Take this vague idea through tidy-up-your-thoughts:brainstorming",
+    "Stress-test my summary with tidy-up-your-thoughts:refine",
+    "Write the final report with tidy-up-your-thoughts:tidy"
+  ],
+  "author": {
+    "name": "Uniterra Solutions Ltd.",
+    "url": "https://github.com/Uniterra-Solutions"
+  },
+  "homepage": "https://github.com/Uniterra-Solutions/tidy-up-your-thoughts",
+  "repository": "https://github.com/Uniterra-Solutions/tidy-up-your-thoughts",
+  "license": "MIT",
+  "keywords": [
+    "thinking",
+    "research",
+    "socratic",
+    "writing",
+    "report",
+    "mermaid"
+  ]
+}
