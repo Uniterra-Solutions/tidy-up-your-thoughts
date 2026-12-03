@@ -129,6 +129,13 @@ agy plugin validate --strict .
 Direct GitHub install needs an `agy` build that understands the `.antigravity-plugin/` manifest (1.5+); older
 builds should clone the repository and install the local directory path instead.
 
+In the Antigravity App, open **Customizations → Installed → + Install from URL** and enter the absolute path
+to a local clone (the App and older `agy` builds accept a local directory more reliably than a GitHub URL).
+If the plugin does not appear, place the clone at `~/.gemini/config/plugins/tidy-up-your-thoughts` (global) or
+`.agents/plugins/tidy-up-your-thoughts` (workspace), restart the App, and enable it under **Installed**. The
+MCP server and `SessionStart` hook run `python3`; the App must see a Python 3.10+ executable on its `PATH`.
+If install fails, run `agy plugin validate .` (not `--strict`) and share the printed error.
+
 The native manifest is `.antigravity-plugin/plugin.json`, which Antigravity reads in preference to a root
 manifest and which the other harnesses ignore, so this install leaves them untouched. The plugin root is the
 repository root, so the same `skills/` tree loads, namespaced `tidy-up-your-thoughts:<skill>`. The other
