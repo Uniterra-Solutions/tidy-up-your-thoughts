@@ -1,7 +1,7 @@
 ---
 name: tidy-lens-reader
 description: Read-only lens reader for tidy-up-your-thoughts. Use when one lens — steelman, mechanism, premise audit, or failure mode — must stress-test a source record and return concrete situations with exact quotes.
-tools: [view_file, grep_search]
+tools: [read_file]
 mainAgent: false
 subagent: true
 ---
