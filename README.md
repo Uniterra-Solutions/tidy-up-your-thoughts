@@ -5,9 +5,10 @@ than a good conversation. Five skills, one per stage: ask, stress, draw, write, 
 itself misfires — fix the sequence. A sixth, `diagnose`, is a second entry point for the other kind of
 reading: a text in hand, and no way to tell whether it went in.
 
-One `skills/` tree at the repo root is the only copy of the content. Five manifests point at it, so the same
-six skills install into Hermes Agent, Muse, Claude Code, Codex and Grok Build — and into DeepSeek Harness
-(dsh), which names them `tidy-up-your-thoughts-<skill>` because its registry accepts a kebab-case name only.
+One `skills/` tree at the repo root is the only copy of the content. Six manifests point at it, so the same
+six skills install into Hermes Agent, Muse, Claude Code, Codex, Grok Build and Google Antigravity — and into
+DeepSeek Harness (dsh), which names them `tidy-up-your-thoughts-<skill>` because its registry accepts a
+kebab-case name only.
 
 ## Install
 
@@ -115,7 +116,28 @@ marketplace index it browses is `.grok-plugin/marketplace.json`. It is also Clau
 `.claude-plugin/` manifests apply without modification. Plugins load disabled until they are trusted, and
 `--trust` grants that at install time; without it the install stops after showing what the plugin would add.
 
-### 6. DeepSeek Harness (dsh)
+### 6. Google Antigravity
+
+```bash
+agy plugin install https://github.com/Uniterra-Solutions/tidy-up-your-thoughts
+agy plugin list
+# local checkout
+agy plugin install "$(pwd)"
+agy plugin validate --strict .
+```
+
+Direct GitHub install needs an `agy` build that understands the `.antigravity-plugin/` manifest (1.5+); older
+builds should clone the repository and install the local directory path instead.
+
+The native manifest is `.antigravity-plugin/plugin.json`, which Antigravity reads in preference to a root
+manifest and which the other harnesses ignore, so this install leaves them untouched. The plugin root is the
+repository root, so the same `skills/` tree loads, namespaced `tidy-up-your-thoughts:<skill>`. The other
+components are native too: `rules/AGENTS.md` supplies the rules loaded while the plugin is enabled,
+`agents/tidy-lens-reader.md` is the read-only refine lens role, `mcp_config.json` runs a read-only skill
+catalog MCP server, and `hooks.json` runs a `SessionStart` integrity check whose health record is written under
+`${PLUGIN_DATA}`. No secrets or API keys are required; `python3` is the only extra runtime.
+
+### 7. DeepSeek Harness (dsh)
 
 ```bash
 dsh plugin --profile web add github:Uniterra-Solutions/tidy-up-your-thoughts
@@ -182,6 +204,7 @@ B was skipped, and exits 0; set `DSH_BIN` to point it at a specific binary.
 | Claude Code | `plugins/tidy-up-your-thoughts/.claude-plugin/plugin.json` | `.claude-plugin/marketplace.json` | `tidy-up-your-thoughts:<skill>` |
 | Codex | `plugins/tidy-up-your-thoughts/plugin.json` (Agent Plugins 1.0) | `.claude-plugin/marketplace.json` | `tidy-up-your-thoughts:<skill>` |
 | Grok Build | `plugins/tidy-up-your-thoughts/plugin.json`, or the `.claude-plugin/` equivalents | `.grok-plugin/marketplace.json` | `tidy-up-your-thoughts:<skill>` |
+| Google Antigravity | `.antigravity-plugin/plugin.json` | — (plugin folder) | `tidy-up-your-thoughts:<skill>` |
 | DeepSeek Harness | `package.json` (`dsh.bundle` → `dsh/cordis.patch.yml`) + `dsh/index.js` | — (pnpm profile bundles) | `tidy-up-your-thoughts-<skill>` |
 
 Editing a `SKILL.md` means editing it once, under `skills/`, and running the sync script — the mirror under
@@ -308,8 +331,20 @@ cannot be answered from memory is the only thing that moves a status.
 
 ```
 plugin.yaml                    Hermes manifest: name, version, description, licence
-__init__.py                    register(ctx) — one register_skill() per skills/<dir>/SKILL.md
+__init__.py                    thin adapter: loads core/skills.py and registers one skill per skills/<dir>
 package.json                   dsh bundle manifest: dsh.bundle -> ./dsh/cordis.patch.yml, version stamped
+.antigravity-plugin/plugin.json  Antigravity native manifest: name, display name, version, prompts
+mcp_config.json                Antigravity MCP: read-only skill catalog over stdio
+hooks.json                     Antigravity SessionStart hook: tidy-integrity health check
+rules/AGENTS.md                rules loaded while the Antigravity plugin is enabled
+agents/tidy-lens-reader.md     read-only refine lens role
+core/                          host-neutral shared logic, no host SDK imports
+  skills.py                    frontmatter parsing, skill discovery and validation
+  build.py                     mirror + version sync behind scripts/build-agent-plugin.py
+  antigravity.py               offline validator for the Antigravity surface
+  mcp_server.py                dependency-free stdio MCP catalog server
+  hooks.py                     SessionStart health check, called by the hook adapter
+  dsh_provider.mjs             shared dsh skill provider
 skills/brainstorming/
 ├── SKILL.md                   the workflow and the three laws
 └── references/
@@ -353,10 +388,12 @@ plugins/tidy-up-your-thoughts/ the portable package the other hosts install
   README.md                    package description shown by marketplaces
 dsh/
   cordis.patch.yml             the one loader row the bundle inserts (id: tidy-up-your-thoughts-skills)
-  index.js                     the skill provider: registers tidy-up-your-thoughts-<name> at rank 600
+  index.js                     thin adapter: hands dsh-skills/ to core/dsh_provider.mjs, rank 600
 dsh-skills/                    generated copy of skills/ for dsh — kebab-case addresses, dsh tool names
 scripts/
-  build-agent-plugin.py        mirror skills/ into the package and dsh-skills/, stamp versions, --check mode
+  build-agent-plugin.py        thin adapter: runs core/build.py (sync or --check)
+  validate-antigravity.py      offline Antigravity surface validator (core/antigravity.py)
+  antigravity_session_start.py SessionStart hook adapter (core/hooks.py)
   verify-dsh-install.mjs       stage A provider check, stage B live dsh catalog over the skills/list RPC
 ```
 
@@ -388,8 +425,9 @@ the only form of it that can fail for the right reason.
    from `SKILL.md` directly. A wrong description means a skill nobody loads.
 2. Supporting material goes beside it, never in a flat pile: `references/<topic>.md`,
    `assets/<template>`, `scripts/<tool>`.
-3. Bump `version` in `plugin.yaml`, run `python3 scripts/build-agent-plugin.py` so the mirror and all four
-   manifests carry it, commit, and reload the host you are testing on.
+3. Bump `version` in `plugin.yaml`, run `python3 scripts/build-agent-plugin.py` so the mirror, `package.json`
+   and every stamped manifest — including `.antigravity-plugin/plugin.json` — carry it, commit, and reload the
+   host you are testing on.
 
 ## Verifying an install
 
@@ -397,6 +435,7 @@ Every host has a cheaper check than running a skill and hoping:
 
 ```bash
 python3 scripts/build-agent-plugin.py --check   # the package still mirrors skills/, and so does dsh-skills/
+python3 scripts/validate-antigravity.py         # Antigravity: manifest, skills, agents, rules, hooks, MCP config
 hermes plugins validate .                       # Hermes: manifest, register() in isolation, security scan
 claude plugin validate plugins/tidy-up-your-thoughts
 claude plugin details tidy-up-your-thoughts     # component inventory: expect all six, plus token cost
