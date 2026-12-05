@@ -1,7 +1,7 @@
 ---
 name: diagnose
-description: "Use when a text must be shown to be understood, concept by concept."
-version: 0.1.0
+description: "Extracts three to seven load-bearing concepts from a text and tests each one with questions until its status is known, quoting the line each verdict rests on. Use when a text must be shown to be understood concept by concept, when a summary reads fluently and the words may be doing the work, or when the user asks to be tested or quizzed on something he has read."
+version: 1.0.0
 author: Tsz Kin Lai (LaiTszKin), Hermes Agent
 license: MIT
 platforms: [linux, macos, windows]
@@ -13,6 +13,8 @@ metadata:
 
 # Diagnose — a text is understood when a case outside it can be answered
 
+## Context
+
 Reading produces the feeling of understanding at a rate that has nothing to do with understanding. The
 text's own words stay in the ear; a paragraph can be followed while a term inside it stays unusable.
 What separates the two is not agreement but production: a case the text does not contain, handled with
@@ -23,7 +25,7 @@ tests each one with questions until its status is known. The verdict is not the 
 reader. It is a quotation: the answer either matches the line the material draws or it does not, and
 the line is named.
 
-## When to use
+**When this skill is called for:**
 
 - The user has read something — a paper, a chapter, a policy, a spec — and wants to know whether he
   actually understood it.
@@ -31,7 +33,7 @@ the line is named.
 - A summary exists and reads fluently, which is exactly when the words may be doing the work.
 - The user asks to be tested, quizzed, or examined on a text.
 
-## When not to use
+**When this skill is not the right one** — say so and stop rather than adapt:
 
 - **No text is in hand** — a lecture attended, a video watched, a memory. A verdict then rests on the
   model's recollection of the field, which is the most confidently wrong thing available. Run
@@ -40,31 +42,82 @@ the line is named.
 - The material is a decision the user must make. That is `brainstorming`, then `refine`.
 - One term is unfamiliar and a dictionary settles it. Look it up; there is nothing to diagnose.
 
-## The source gate
-
-**Before the first question, the text exists in the record.** `~/thoughts/<topic_name>/source.md`
-holds the material as given — pasted, or copied from a file — with its sections numbered `§1`, `§2`,
-and so on. Page numbers go in the section headings when the original had them.
-
-Every verdict names a section and quotes its line verbatim. Two consequences, and they are the whole
-point:
-
-1. A verdict that cannot quote is not a verdict. It is the model's memory of the topic, and it is
-   dropped rather than softened.
-2. The quote is checked against `source.md` before it is written into the record. A paraphrase inside
-   quotation marks is a fabrication with a citation attached.
-
-If the user will not or cannot supply the text, say what is missing and stop. Diagnosing from memory
-produces a grade that looks exact and cannot be checked by anyone, including the agent.
+**The source gate — before the first question, the text exists in the record.**
+`~/thoughts/<topic_name>/source.md` holds the material as given — pasted, or copied from a file — with
+its sections numbered `§1`, `§2`, and so on. Page numbers go in the section headings when the original
+had them. **If the user will not or cannot supply the text, say what is missing and stop.** Diagnosing
+from memory produces a grade that looks exact and cannot be checked by anyone, including the agent.
 
 `<topic_name>` follows `brainstorming`: the text's title shortened to the load-bearing noun phrase,
 forty characters at most, in the language the user used. An existing folder is resumed, never
 overwritten; read its `README.md` first.
 
-## Phase 1 — extract, three to seven concepts
+**The card shapes** are in `assets/record-templates.md`. **The probe construction rules** are indexed
+by `references/probe-types.md`, one file per type under `references/probes/`; `references/probe-types.md`
+also points at what never counts as a probe, the `unclear` ladder and the worked rewrites. Reach for
+these when a question lands flat, not before every question.
 
-A concept earns a card when the text's other sentences cannot be stated without it. The test is
-mechanical, so run it instead of judging by importance:
+## Goal
+
+A mastery map in which every core concept carries a verdict, and every verdict carries the quoted line
+it was decided against.
+
+Concretely, the session has succeeded when `~/thoughts/<topic_name>/` holds:
+
+- **`source.md`** — the material sectioned `§1..§n`.
+- **`concepts.md`** — three to seven core cards, each quoting the text's own definition and boundary,
+  plus every cut card with the check it failed.
+- **`qa.md`** — the transcript, numbering continuing from the folder's last entry, every `A` in the
+  user's wording, every verdict carrying the section it quotes.
+- **`map.md`** — the mastery map, written from the transcript rather than from memory of the
+  conversation:
+
+```markdown
+# <topic_name> — mastery map 2026-11-23
+
+Source: source.md, §1–§9
+Tested: 5 core concepts, 2 clear
+
+| id | concept | depends on | status | evidence |
+| --- | --- | --- | --- | --- |
+| C1 | opportunity cost | — | clear | [Q4], [Q7] |
+| C3 | marginal cost | C1 | partial | [Q9] |
+| C5 | sunk cost | C3 | blocked | — |
+
+### Clear, and on what
+- C1: Q7 handled a case the text does not contain (the cost of switching tutor), and the boundary
+  matches §2 [Q7]
+
+### Still unclear
+- C3: the boundary holds only in the increasing range; every example he gave was increasing; 2 questions
+  asked
+
+### Blocked
+- C5: waits on C3 — asked now, a wrong answer could not be attributed
+
+### Suggested review
+- §5, second paragraph (C3's boundary), then a new diagnose session testing only C3 and C5
+```
+
+- **`README.md`** — the topic, the date, the open threads and the file index, exactly as
+  `brainstorming` does.
+
+**No percentage, no score, no grade for the person.** The map states what is established, on what
+evidence, and what is not — the same discipline as `summary.md`, with the source standing where the
+user's own claim stands.
+
+**The session stops** when any of these holds: every core concept is `clear`; every core concept has
+reached its cap, whatever the status; the user says stop; what remains is secondary. Then ask no
+further question in this session; a new concept, or a re-test, is a new session opened from `map.md`.
+
+## Constraints
+
+**A card holds what the text says; `map.md` holds what the user reached.** Status is written in one
+place only. A `status` field on a card and a status row in the map are two records of the same thing,
+and they will disagree by the third session.
+
+**Extracting the core set.** A concept earns a card when the text's other sentences
+cannot be stated without it. The test is mechanical, so run it instead of judging by importance:
 
 - **Remove it.** Delete the term from the text's key sentences. If a sentence stops making a claim, the
   concept is core. If the sentence still stands, the term was decoration.
@@ -92,21 +145,13 @@ A card is not the agent's explanation of the concept; it is the material's own a
   question only
 ```
 
-`assets/record-templates.md` holds the complete file shapes.
-
-**A card holds what the text says; `map.md` holds what the user reached.** Status is written in one
-place only. A `status` field on a card and a status row in the map are two records of the same thing,
-and they will disagree by the third session.
-
 The `Common misconception` line is the one field the text may not supply. It comes from the agent's
 reading of the material, or from one read-only subagent given `source.md` and the concept name and
-nothing else — no transcript, no user answers. The isolation is the point: a challenger that can see
-what the user already said produces flattering misreadings, and the questions built on them test
+nothing else — no transcript, no user answers. **The isolation is the point:** a challenger that can
+see what the user already said produces flattering misreadings, and the questions built on them test
 nothing. Either way the field is labelled `inferred` and never enters a verdict.
 
-## Phase 2 — cut, then show the list
-
-Three checks, in this order. Each failure has one remedy:
+**Cutting a card.** Three checks, and each failure has one remedy:
 
 | Check | Fails when | Remedy |
 | --- | --- | --- |
@@ -115,18 +160,15 @@ Three checks, in this order. Each failure has one remedy:
 | Can it be probed outside the text? | every example is formal notation | keep, cap the verdict at `partial` |
 
 Then show the list — ids, names, one line each, and what was cut with the reason — and let the user
-add, remove, or reorder. His list wins. A concept he names that the text does not support becomes a
-secondary concept with the reason recorded next to it.
+add, remove, or reorder. **His list wins.** A concept he names that the text does not support becomes
+a secondary concept with the reason recorded next to it.
 
-## Phase 3 — ask, one concept at a time
+**Asking, one concept at a time.** **A concept whose prerequisite is not `clear` is not asked.**
+An answer to it cannot be interpreted — there is no way to tell whether the error sits in the concept
+or in the thing it rests on — so it is recorded `blocked` and the prerequisite is asked instead.
+Skipping this step produces confident verdicts on unreadable evidence.
 
-Order: prerequisites first, then core before secondary, then the concept whose status is least known.
-**A concept whose prerequisite is not `clear` is not asked.** An answer to it cannot be interpreted —
-there is no way to tell whether the error sits in the concept or in the thing it rests on — so it is
-recorded `blocked` and the prerequisite is asked instead. Skipping this step produces confident verdicts
-on unreadable evidence.
-
-Four probe types, in this order, stopping as soon as the status is known:
+Four probe types, cheapest first; the status settles as soon as any one of them is answered:
 
 | Type | The question | What it establishes |
 | --- | --- | --- |
@@ -135,27 +177,19 @@ Four probe types, in this order, stopping as soon as the status is known:
 | `counterexample` | "Does this case count as X?" — a case the text does not contain | whether the boundary is usable |
 | `transfer` | a case from *outside* the material, in the user's own domain | whether it transfers |
 
-**An answer to the open question can never reach `clear`.** It establishes that a statement exists, not
-that one holds. `clear` costs a case the text does not contain; the verdict table below enforces it.
+**An answer to the open question can never reach `clear`.** It establishes that a statement exists,
+not that one holds. `clear` costs a case the text does not contain; the verdict table below enforces it.
 
 **One question per turn, one concept per question.** A turn carrying two questions receives an answer
 to the easier one and loses the harder one silently.
 
-`references/probe-types.md` holds the construction rules, each type's failure mode, and the worked
-rewrites. Read it when a question lands flat, not before every question.
+**The one exception to "no options".** The plugin bans offering options, because a choice between the
+agent's A and B replaces the user's thinking. Diagnosis has a single legitimate exception, in the
+`unclear` state only: two readings, one true and one false, both drawn from the material's own boundary
+— "Is this one X, or is that one X? Why?" The question is a test item, not a recommendation, and the
+*why* is what is graded. Never offer two plausible readings and accept the choice on its own.
 
-### The one exception to "no options"
-
-The plugin bans offering options, because a choice between the agent's A and B replaces the user's
-thinking. Diagnosis has a single legitimate exception, in the `unclear` state only: two readings, one
-true and one false, both drawn from the material's own boundary — "Is this one X, or is that one X?
-Why?" The question is a test item, not a recommendation, and the *why* is what is graded. Never offer
-two plausible readings and accept the choice on its own.
-
-## Phase 4 — judge, then say one thing
-
-The judge compares the answer to the quoted line, not to a feeling about the answer. Four verdicts and
-one state that is not a verdict:
+**Judging against the quoted line, not a feeling about the answer.**
 
 | Verdict | Test | What the user hears |
 | --- | --- | --- |
@@ -179,60 +213,12 @@ Rules for the sentence the user reads:
 - **His words are kept.** The answer goes into `qa.md` verbatim; the verdict is a separate field,
   labelled as the agent's reading.
 
-## Phase 5 — stop, and write the map
+**Stopping when a concept is earned.** A concept stops when it is `clear`, or when two questions
+have been asked and a third is not earned. **A third question is earned by movement** — the second
+answer was `partial`, not `misconception`. Persistence past that point produces a questionnaire, and
+the extra rounds measure the agent's patience rather than the user's understanding.
 
-A concept stops when it is `clear`, or when two questions have been asked and a third is not earned. **A
-third question is earned by movement** — the second answer was `partial`, not `misconception`.
-Persistence past that point produces a questionnaire, and the extra rounds measure the agent's patience
-rather than the user's understanding.
-
-The session stops when any of these holds:
-
-- every core concept is `clear`;
-- every core concept has reached its cap, whatever the status;
-- the user says stop;
-- what remains is secondary.
-
-Then write `map.md` from the transcript, not from memory of the conversation:
-
-```markdown
-# <topic_name> — mastery map 2026-11-23
-
-Source: source.md, §1–§9
-Tested: 5 core concepts, 2 clear
-
-| id | concept | depends on | status | evidence |
-| --- | --- | --- | --- | --- |
-| C1 | opportunity cost | — | clear | [Q4], [Q7] |
-| C3 | marginal cost | C1 | partial | [Q9] |
-| C5 | sunk cost | C3 | blocked | — |
-
-## Clear, and on what
-- C1: Q7 handled a case the text does not contain (the cost of switching tutor), and the boundary
-  matches §2 [Q7]
-
-## Still unclear
-- C3: the boundary holds only in the increasing range; every example he gave was increasing; 2 questions
-  asked
-
-## Blocked
-- C5: waits on C3 — asked now, a wrong answer could not be attributed
-
-## Suggested review
-- §5, second paragraph (C3's boundary), then a new diagnose session testing only C3 and C5
-```
-
-No percentage, no score, no grade for the person. The map states what is established, on what
-evidence, and what is not — the same discipline as `summary.md`, with the source standing where the
-user's own claim stands.
-
-## Closing
-
-Update `README.md` with the topic, the date, the open threads and the file index, exactly as
-`brainstorming` does. Ask no further question in this session; a new concept, or a re-test, is a new
-session opened from `map.md`.
-
-## Pitfalls
+**Eight pitfalls, each with the rule it protects:**
 
 - **The concept explosion.** Twelve cards feel thorough and produce twelve half-tested terms. Three to
   seven; the rest are listed and not asked.

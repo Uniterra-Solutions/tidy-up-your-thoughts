@@ -1,7 +1,7 @@
 ---
 name: report
-description: "Use when the process misfired: turn the incident into an anti-pattern."
-version: 0.4.1
+description: "Turns a workflow incident into one abstract anti-pattern and one landed class of change to the process, then finds or opens the public issue that keeps the class discoverable. Use when the process misfired, when the user corrects the process rather than the content, when a script reported success it did not achieve, or when the same correction arrives a second time."
+version: 1.0.0
 author: Tsz Kin Lai (LaiTszKin), Hermes Agent
 license: MIT
 platforms: [linux, macos, windows]
@@ -13,40 +13,83 @@ metadata:
 
 # Report — an incident into a class of prevention
 
+## Context
+
 This skill is used when the workflow itself misfired: a skill was followed and the result was wrong, a
 step was skipped without anything noticing, a script reported success it did not achieve, or the user
 had to correct the agent on something the process should have caught.
 
-The deliverable is not an apology and not a log. It is **one abstract anti-pattern** and **one class of
-change** to the process that makes the same class of failure harder next time. The incident is only
-evidence; the anti-pattern is the finding.
-
-This is the agent's own incident report. `tidy` writes the report about the user's topic; this writes
+**This is the agent's own incident report.** `tidy` writes the report about the user's topic; this writes
 the report about the process that was supposed to handle it.
 
-## When to use
+**Before writing anything, establish these:**
+
+- **The incident's observable timeline.** "I was careless" explains nothing and prevents nothing; the
+  sequence of what happened can be checked.
+- **The guidance behind the mistake, quoted verbatim with file and line.** An incident reported from
+  memory cannot be checked, and the fix will land in the wrong place.
+- **What the agent believed at the time**, as one declarative sentence naming the line that made the
+  wrong action look correct. **The belief is the object of the fix, not the agent's character.**
+- **The existing register and index** at `<repo>/docs/retro/ANTI-PATTERNS.md` (pdd) or
+  `~/thoughts/_anti-patterns.md` (tidy-up-your-thoughts), read before writing, **because an id is never
+  reused or renumbered.**
+- **The tracker search for the mechanism**, in three or four words, because dedupe keys on the
+  mechanism rather than on the incident.
+- **`references/gate-discipline.md`** before filing an incident as "the check said it passed" — it
+  indexes five gate rules, one file per rule, and `references/before-trusting-a-green-run.md` for the
+  five questions asked of a run whose gates came back green. **`assets/report-template.md`** holds the
+  report's shape.
+
+**When this skill is called for:**
 
 - A skill in this plugin, or in `pdd`, produced a wrong or unusable result.
 - The user corrects the process rather than the content: 「你應該先…」「這一步不需要」「你怎麼會這樣做」.
 - A script's output contradicted reality — a render that reported success with no file, a checker that
   passed a broken artefact.
-- The same correction arrives a second time. That is the strongest trigger: the first time is noise,
-  the second time is a missing rule.
+- The same correction arrives a second time. **That is the strongest trigger: the first time is noise,
+  the second time is a missing rule.**
 
-## When not to use
+**When this skill is not the right one** — say so and stop rather than adapt:
 
 - The content was wrong because the user changed his mind. That is a revision, not a process defect.
 - The mistake was a one-off slip with no guidance behind it and no repeat in sight. Note it in the
-  session and move on; writing a rule for every slip produces a process nobody can follow.
+  session and move on; **writing a rule for every slip produces a process nobody can follow.**
 - The user wants the deliverable fixed. Fix it, then come back here if the fix exposed a rule.
 
-## Step 1 — the guidance behind the mistake
+## Goal
 
-An incident is not explained by the agent being careless. Carelessness is what the process exists to
-absorb. The explanation is a sentence somewhere that made the wrong action look correct, and that
-sentence can be found and quoted.
+**One abstract anti-pattern, one landed class of change, and the public issue that keeps the class
+findable.** The incident is only evidence; the anti-pattern is the finding. **The deliverable is not an
+apology and not a log.**
 
-Locate the incident in one of three shapes:
+The report lands at `<repo>/docs/retro/YYYY-MM-DD-<slug>.md` (pdd) or
+`~/thoughts/<topic_name>/friction/YYYY-MM-DD-<slug>.md` (tidy-up-your-thoughts), and appends one line to
+the host's index with a fresh id, its title, its date and the class chosen — **so a later session can see
+whether it is recurring.**
+
+**It ends on a regression criterion:**
+
+> **回歸判準**：下次出現同一情境時，什麼可觀察的東西會不同。
+
+**Without that sentence the fix cannot be verified**, and the next session will re-litigate the incident
+from memory.
+
+**Where the report goes.** The skill is installed in two plugins and the destination differs by host.
+Resolve it from your own `skill_dir`:
+
+| Loaded from | Report | Anti-pattern index | Issue repo |
+| --- | --- | --- | --- |
+| `tidy-up-your-thoughts-report` | `~/thoughts/<topic_name>/friction/YYYY-MM-DD-<slug>.md` | `~/thoughts/_anti-patterns.md` | `Uniterra-Solutions/tidy-up-your-thoughts` |
+| `pdd:report` | `<repo>/docs/retro/YYYY-MM-DD-<slug>.md` | `<repo>/docs/retro/ANTI-PATTERNS.md` | `Uniterra-Solutions/pdd-software-development` |
+
+Both are append-only. When a topic has no `~/thoughts/` directory because the incident happened outside
+a topic session, write to `~/thoughts/_incidents/` and say so in the report.
+
+## Constraints
+
+**Locating the guidance behind the mistake.** An incident is not explained by the agent being
+careless; carelessness is what the process exists to absorb. The explanation is a sentence somewhere
+that made the wrong action look correct, and that sentence can be found and quoted.
 
 | Shape | What it looks like | What it costs |
 | --- | --- | --- |
@@ -54,19 +97,16 @@ Locate the incident in one of three shapes:
 | **Silent gap** | no guideline covers the moment; the agent improvised | name the file where the rule belongs |
 | **Conflicting rules** | two guidelines both apply and disagree; the agent picked one | quote both, say which won and why |
 
-Rules for this step:
+Three rules for this step:
 
-1. **Quote the guideline verbatim, with file and line.** `skills/refine/SKILL.md:64`. An incident
-   reported from memory cannot be checked, and the fix will land in the wrong place.
-2. **Reconstruct what the agent believed at the time.** One declarative sentence: 「當時的讀法是
-   X，因為 SKILL.md 第 N 行寫 Y。」 The belief is the object of the fix, not the agent's character.
-3. **A gap is a finding, not a dead end.** 「沒有指引」 names where a rule should sit and what it must
-   say. The absence of an instruction is the most common cause and the easiest to fix.
+1. **Quote the guideline verbatim, with file and line** — `skills/refine/SKILL.md:64`. An incident
+   reported from memory cannot be checked.
+2. **Reconstruct what the agent believed at the time.** One declarative sentence: 「當時的讀法是 X，
+   因為 SKILL.md 第 N 行寫 Y。」 The belief is the object of the fix, not the agent's character.
+3. **A gap is a finding, not a dead end.** 「沒有指引」 names where a rule should sit and what it must say.
+   **The absence of an instruction is the most common cause and the easiest to fix.**
 
-## Step 2 — the anti-pattern
-
-An anti-pattern is the incident with the specifics removed: repeatable, nameable, and recognisable in
-a different task. Write it with six fields, no free prose:
+**The anti-pattern has six fields, and no free prose:**
 
 ```
 ### AP-004 · 合併後才驗格式
@@ -79,17 +119,16 @@ a different task. Write it with six fields, no free prose:
 - 來源：2026-11-16 refine 首次實戰
 ```
 
-The abstraction test: **put the anti-pattern on a different task.** If a completely unrelated workflow
-would recognise itself in it, it is abstract enough. If it names a file, a product, or a date outside
-the 來源 field, it is still an incident, not a pattern.
+**The abstraction test: put the anti-pattern on a different task.** If a completely unrelated workflow
+would recognise itself in it, it is abstract enough. **If it names a file, a product or a date outside
+the 來源 field, it is still an incident, not a pattern.**
 
 Name it by the action, not by the character: 「合併後才驗格式」 describes what happened; 「粗心」 describes
 nobody and fixes nothing.
 
-## Step 3 — one class of change
-
-Four classes. Pick exactly one as the primary fix, and record the others as rejected with a reason —
-the choosing is the diagnostic work, and a report that proposes all four has not diagnosed anything.
+**Exactly one class of change.** Four classes; record the others as rejected with a
+reason — **the choosing is the diagnostic work, and a report that proposes all four has not diagnosed
+anything.**
 
 | Class | What it changes | Use it when | Cost |
 | --- | --- | --- | --- |
@@ -98,86 +137,44 @@ the choosing is the diagnostic work, and a report that proposes all four has not
 | **資訊改進** | knowledge written into context: how a tool behaves, what a term means, what the environment is | the agent acted on wrong or missing facts, and its judgement was fine | low |
 | **代碼改進** | a script's behaviour: its checks, its output, its failure reporting | the tool reported something untrue, or could have caught it and did not | medium |
 
-Ask in this order, and stop at the first yes:
+Four questions; **the first yes is the answer**:
 
 1. **Can the correct action be stated in one declarative sentence that the agent will read before the
-   moment recurs?** If yes → 提示改進. This is the answer in most cases, and reaching past it is usually
-   over-engineering.
-2. **Was the agent's factual context wrong or missing?** If yes → 資訊改進. Distinguish this honestly
-   from 「I had the fact and chose otherwise」, which is a prompt problem.
-3. **Did a script assert something untrue, or stay silent where it could have failed loudly?** If yes
-   → 代碼改進.
-4. **Is this failure structural — repeated across tasks, or produced by the step order itself?** If yes
-   → 流程改進, and write the argument: the strongest version of the prompt-only fix, and why it does not
-   reach this class of failure.
+   moment recurs?** If yes → 提示改進. **This is the answer in most cases, and reaching past it is usually
+   over-engineering.**
+2. **Was the agent's factual context wrong or missing?** If yes → 資訊改進. Distinguish this honestly from
+   「I had the fact and chose otherwise」, which is a prompt problem.
+3. **Did a script assert something untrue, or stay silent where it could have failed loudly?** If yes →
+   代碼改進.
+4. **Is this failure structural — repeated across tasks, or produced by the step order itself?** If yes →
+   流程改進.
 
-**流程改進 carries a burden of proof.** Before it is chosen, build the best case for the cheaper fix
-and state the observation that defeats it. A process change proposed without that argument is a
-preference, and preferences accumulate into a method nobody follows.
+**流程改進 carries a burden of proof.** Before it is chosen, build the best case for the cheaper prompt
+fix and state the observation that defeats it. **A process change proposed without that argument is a
+preference, and preferences accumulate into a method nobody follows.**
 
-## Step 4 — land it, then write it
-
-The improvement is applied in the same session, not queued:
+**The improvement is applied in the same session, not queued:**
 
 - **提示改進** — edit the skill's `SKILL.md` (or its reference) where the moment occurs, and bump that
-  skill's `version`. A rule added without a version bump cannot be told apart from one that was always
-  there.
+  skill's `version`. **A rule added without a version bump cannot be told apart from one that was always
+  there.**
 - **資訊改進** — write the fact into the place that will be read at the right time: the skill's
-  `references/`, the topic's 詞的定義, or the repo's environment note. State the fact, its source, and
-  the date it was checked.
-- **代碼改進** — fix the script, then add the case that would have caught it to the script's own
-  fixture or to a test. A checker that failed once silently is a checker with a missing case.
+  `references/`, the topic's 詞的定義, or the repo's environment note. State the fact, its source, and the
+  date it was checked.
+- **代碼改進** — fix the script, then add the case that would have caught it to the script's own fixture
+  or to a test. **A checker that failed once silently is a checker with a missing case.**
 - **流程改進** — restructure the steps, update every skill whose flow changed, and write the version
   history entry that explains what moved.
 
-Then write the report, and the regression criterion it ends on:
+**Publishing it as an issue.** A draft that has not been scrubbed is not ready to post, and a mechanism that already has an issue gets a comment rather than a twin.
 
-> **回歸判準**：下次出現同一情境時，什麼可觀察的東西會不同。
-
-Without that sentence the fix cannot be verified, and the next session will re-litigate the incident
-from memory.
-
-### Where the report goes
-
-The skill is installed in two plugins and the destination differs by host. Resolve it from your own
-`skill_dir`:
-
-| Loaded from | Report | Anti-pattern index | Issue repo |
-| --- | --- | --- | --- |
-| `tidy-up-your-thoughts-report` | `~/thoughts/<topic_name>/friction/YYYY-MM-DD-<slug>.md` | `~/thoughts/_anti-patterns.md` | `Uniterra-Solutions/tidy-up-your-thoughts` |
-| `pdd:report` | `<repo>/docs/retro/YYYY-MM-DD-<slug>.md` | `<repo>/docs/retro/ANTI-PATTERNS.md` | `Uniterra-Solutions/pdd-software-development` |
-
-Both are append-only. The index carries one line per anti-pattern — id, title, date, the class of fix
-chosen — so a later session can see whether it is recurring. `AP` ids are never reused or renumbered,
-exactly as the study ids are not.
-
-**The issue repo is the repo of the plugin that loaded this skill** — it is public, it is ours, and it is
-the one place a later session looks. The product repository an incident happened in is never the
-destination: that repository is the artefact, not the home of the process that produced it.
-
-When a topic has no `~/thoughts/` directory because the incident happened outside a topic session,
-write to `~/thoughts/_incidents/` and say so in the report.
-
-## Step 5 — publish it as an issue
-
-Publication is where an internal document becomes a public one. Two rules, in this order: **search before
-writing**, **scrub before posting**.
-
-### 5a. Search first; a matching issue gets a comment, not a twin
-
-Dedupe on the anti-pattern, not on the incident. Two incidents with different artefacts but the same
-mechanism are one issue, whatever each was called at the time.
-
-`--repo` is always the **issue repo from the table in §4** — the plugin you were loaded from. Both values
-are written here so that the destination never has to be inferred from the incident:
-
-```
-Uniterra-Solutions/pdd-software-development          # pdd:report
-Uniterra-Solutions/tidy-up-your-thoughts             # tidy-up-your-thoughts-report
-```
+**5a. A matching issue gets a comment, not a twin.** Dedupe on the anti-pattern, not on the incident.
+Two incidents with different artefacts but the same mechanism are one issue, whatever each was called
+at the time. `--repo` is always the issue repo from the table in §Goal — **the plugin you were loaded
+from**, never the product repository the incident concerned.
 
 ```bash
-REPO=Uniterra-Solutions/<your row of §4>
+REPO=Uniterra-Solutions/<your row of the host table>
 gh issue list --repo "$REPO" --state all --limit 100 \
   --search "in:title,body <the mechanism, in three or four words>"
 gh issue list --repo "$REPO" --state all --label anti-pattern --limit 50
@@ -188,36 +185,28 @@ mechanism arrives under different names.
 
 | What the search finds | What you do |
 | --- | --- |
-| A mechanism match | `gh issue comment <n> --body-file <draft>` — the new AP id, the date, and what the new instance adds: a second occurrence, a new symptom, a regression criterion that failed |
+| A mechanism match | `gh issue comment <n> --body-file <draft>` — the new AP id, the date, and what the new instance adds |
 | A mechanism match, already **closed** | Comment anyway. A recurrence is the strongest evidence the project can get, and the comment names the regression criterion that did not hold |
 | Nothing that matches | `gh issue create --repo "$REPO" --title "[AP-00n] <anti-pattern title>" --body-file <draft>` |
 
-Never open a second issue for a mechanism that already has one, whatever the new instance is called. Never
-retitle someone else's issue to fit a new instance. Never reopen a closed issue: the comment carries the
-recurrence, and the maintainer decides what the state should become.
-
-Never open an `[AP-…]` issue in the product repository the incident concerned. That list is the product's
-own defects; an anti-pattern filed there is invisible to the next session that needs it, and every later
-search for the mechanism starts in the wrong tracker.
+Never open a second `[AP-…]` issue for a mechanism that already has one. Never retitle someone else's issue to
+fit a new instance. Never reopen a closed issue: the comment carries the recurrence, and the maintainer
+decides what the state should become.
 
 Record the outcome in the report's 落地 section and in the index row — `#<n>` for a comment,
-`<issue repo>#<n>` for a new issue. An issue number that lives only in the session is one nobody will find
-from the report.
+`<issue repo>#<n>` for a new issue. **An issue number that lives only in the session is one nobody will
+find from the report.**
 
-### 5b. Scrub it: the report keeps the instance, the issue keeps the class
-
-The report on disk is internal: it may name the repository, the branch, the file, the person, the price.
-The issue is public — read by strangers, indexed by search engines, mirrored by tooling that watches the
-tracker. Publication therefore requires removing everything that identifies the instance: the people, the
-organisations, the product, the paths. **The tracker's own repository is not an instance detail** — it is
-the destination named in §5a, and naming it is what makes the issue findable.
+**5b. Scrub it: the report keeps the instance, the issue keeps the class.** The report on disk is
+internal; the issue is public — read by strangers, indexed by search engines, mirrored by tooling that
+watches the tracker. **The tracker's own repository is not an instance detail** — it is the destination,
+and naming it is what makes the issue findable.
 
 Remove before the draft leaves the machine:
 
 - **People** — names, handles, initials, and job titles narrow enough to identify one person.
 - **Organisations** — employer, client, vendor, funder, counterparty.
-- **Projects** — repository names other than the plugin's own (the destination repo is not a leak; the
-  product repo the incident happened in is), product names, internal service names,
+- **Projects** — repository names other than the plugin's own, product names, internal service names,
   ticket prefixes, branch names, commit shas.
 - **Paths and hosts** — any absolute path (`/Users/<name>/…`, `/root/…`, `~/<client>/…`), internal
   hostnames, IP and tailnet addresses, internal service ports.
@@ -226,18 +215,16 @@ Remove before the draft leaves the machine:
 - **Quotes long enough to attribute** — a quoted sentence that survives a search engine identifies who
   said it.
 
-Keep, because this is what the issue is for:
+A symptom is quoted as observed, not as narrated — 「nine files reported `does not exist` while the
+files were present」, never 「the checker was wrong」.
 
-- the **mechanism** and its **trigger**, in generic terms — 「a checker that both scopes the scan and
-  resolves relative citations with one flag」;
-- the **artefact class** — 「a per-directory agent-context file」, not a path inside a private repo;
-- the **symptom as observed**, not as narrated — 「nine files reported `does not exist` while the files
-  were present」;
-- the **class of fix** and the **regression criterion**, which are already written abstractly.
+Keep, because this is what the issue is for: the **mechanism and its trigger** in generic terms; the
+**artefact class** (「a per-directory agent-context file」, not a path inside a private repo); the
+**symptom as observed**, not as narrated; the **class of fix** and the **regression criterion**.
 
-Substitute rather than delete: 「the host repo」, 「a subagent」, 「a checker script」, 「a private
-repository」. A scrubbed issue remains a complete lesson. If a sentence no longer makes sense without the
-removed name, the sentence was about the instance — delete it rather than weaken the scrub.
+**Substitute rather than delete:** 「the host repo」, 「a subagent」, 「a checker script」, 「a private
+repository」. A scrubbed issue remains a complete lesson. **If a sentence no longer makes sense without
+the removed name, the sentence was about the instance — delete it rather than weaken the scrub.**
 
 Then read the draft against the scrub list, with a pattern where one exists:
 
@@ -246,41 +233,42 @@ grep -nE '/(Users|home)/|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.|\b([0-9]{1,3}\.){3}[
 grep -niE '<client>|<repo>|<person>' <draft.md>
 ```
 
-What must be absent: absolute home paths, emails, IPv4 literals, non-GitHub URLs, bare commit shas, and every
-identifying word of the instance. What must be present: a redaction line (`脫敏：…` or `Redaction: …`)
-stating what was removed. A clean scan is not the same as being un-re-identifiable — that is a reading, and
-the reading is the last thing before `gh`.
+What must be absent: absolute home paths, emails, IPv4 literals, non-GitHub URLs, bare commit shas, and
+every identifying word of the instance. What must be present: a redaction line (`脫敏：…` or
+`Redaction: …`) stating what was removed. **A clean scan is not the same as being un-re-identifiable —
+that is a reading, and the reading is the last thing before `gh`.** The comment path is public too.
 
-The comment path is public too: the same rules apply to a comment body.
+**Eleven pitfalls, each of which the rules above exist to prevent:**
 
-## Pitfalls
-
-- **The apology.** 「這次我沒有先確認」 explains nothing and prevents nothing. The subject of the
-  sentence is a guideline, or it is the wrong sentence.
+- **The apology.** 「這次我沒有先確認」 explains nothing and prevents nothing.
 - **The incident dressed as a pattern.** 「忘了把 plugin.yaml 的版本由 0.4.1 升到 0.4.2」 is not an
   anti-pattern; 「修改技能內容後未同步版本號」 is one.
-- **Four fixes at once.** Proposing prompt, information, code and process changes for one incident
-  means the cause was never located. Pick one, and state why the other three do not reach it.
+- **Four fixes at once.** Proposing all four classes means the cause was never located.
 - **The process change as reflex.** Restructuring the whole workflow for a single slip trades a small
-  error for a large one. The prompt fix is the default; the process fix must defeat it in writing.
+  error for a large one.
 - **Knowledge mislabelled as judgement.** 「我不知道 CLI 會這樣」 and 「我知道，但我選了另一條路」 produce
-  different fixes. Guessing which one it was guarantees the fix lands in the wrong class.
-- **The fix left as a task.** 「下一步：更新 SKILL.md」 is the report failing at its own job. Edit the
-  file in this session.
-- **The issue that is a paste of the report.** The report is internal and may name the repository, the
-  branch and the person; the issue is public. A body carrying a path, a handle or a price has not been
+  different fixes.
+- **The fix left as a task.** 「下一步：更新 SKILL.md」 is the report failing at its own job.
+- **The issue that is a paste of the report.** A body carrying a path, a handle or a price has not been
   published, it has leaked.
-- **The duplicate opened because the search used the incident's words.** Searching for the file, the
-  product or the client finds nothing; searching for the mechanism in three words finds the issue that has
-  been open for months. Search the pattern, not the story.
-- **The recurrence filed as a new issue.** A second occurrence of an existing mechanism is evidence, and
-  evidence belongs in the thread it supports. A new issue splits the history and resets the count to one.
-- **The scrub that kept the quote.** A quoted sentence long enough to search for is an identifier. Keep the
-  claim, drop the sentence, or paraphrase it into the mechanism.
-- **Posting before checking.** `gh` is the step after the scrub and the search, never the step that
-  discovers there was already an issue.
-- **The index that never grows.** An anti-pattern written into an index nobody reads has the same
-  effect as none. Add a line to the index and point the next session at it.
+- **The duplicate opened because the search used the incident's words.** Search the pattern, not the
+  story.
+- **The recurrence filed as a new issue.** A new issue splits the history and resets the count to one,
+  and a closed issue is never reopened to hold it — the comment carries the recurrence and the
+  maintainer decides what the state should become.
+- **The scrub that kept the quote.** Keep the claim, drop the sentence, or paraphrase it into the
+  mechanism.
+- **The index that never grows.** An anti-pattern written into an index nobody reads has the same effect
+  as none.
+
+## References
+
+- `references/gate-discipline.md` — five rules for the checkers these skills run, extracted from AP-001
+  to AP-005, one file per rule under `references/gate-rules/`. Read it before trusting a green run, and
+  before filing an incident as "a script said it passed".
+- `references/before-trusting-a-green-run.md` — the five questions asked of a run whose gates came back
+  green.
+- `assets/report-template.md` — the skeleton, with what each section is for.
 
 ## Verification
 
@@ -292,18 +280,13 @@ The comment path is public too: the same rules apply to a comment body.
 - [ ] The improvement is already in the files, with the skill version bumped.
 - [ ] The regression criterion names something observable.
 - [ ] The anti-pattern is appended to the host's index with a fresh id.
-- [ ] every rule in this section was re-read against the finished report, not carried from an earlier draft.
+- [ ] Every rule in this section was re-read against the finished report, not carried from an earlier
+      draft.
 - [ ] The tracker was searched for the mechanism before writing; a match received a comment on the
       existing issue, and the report names `#<n>` or `<issue repo>#<n>`.
-- [ ] The issue sits in the §4 issue repo of the plugin that loaded this skill — never in the product
+- [ ] The issue sits in the issue repo of the plugin that loaded this skill — never in the product
       repository the incident happened in.
 - [ ] The scrub scan and the identifying-word search both came back clean, and the draft carries its
       redaction line.
 - [ ] No person, organisation, project, path, host, identifier or price from the instance appears in the
       public text.
-
-## References
-
-- `references/gate-discipline.md` — five rules for the checkers these skills run, extracted from AP-001 to
-  AP-005. Read it before trusting a green run, and before filing an incident as "a script said it passed".
-- `assets/report-template.md` — the skeleton, with what each section is for.

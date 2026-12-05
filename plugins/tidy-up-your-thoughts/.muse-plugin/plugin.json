@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "tidy-up-your-thoughts",
   "displayName": "Tidy Up Your Thoughts",
-  "version": "0.10.0",
+  "version": "1.0.0",
   "description": "Tidy Up Your Thoughts — six skills that take an unstructured pile to a written conclusion: Socratic questioning, lens-based stress-testing, mermaid visualisation, report writing, text diagnosis, and retrospection on the process itself.",
   "compat": {
     "source": "native",

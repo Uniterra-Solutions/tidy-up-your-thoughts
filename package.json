@@ -1,6 +1,6 @@
 {
   "name": "tidy-up-your-thoughts",
-  "version": "0.10.0",
+  "version": "1.0.0",
   "description": "Tidy Up Your Thoughts: six bundled skills that take an unstructured pile to a written conclusion — Socratic questioning, adversarial refinement, diagrams, the report, the process repair, and a reader that tests whether a text was understood — for Hermes Agent and DeepSeek Harness.",
   "type": "module",
   "main": "./dsh/index.js",
